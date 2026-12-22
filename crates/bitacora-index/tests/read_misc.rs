@@ -95,6 +95,46 @@ fn tasks_filter_by_marker_priority_and_page() {
 }
 
 #[test]
+fn tasks_filter_by_tag_uses_path_refs() {
+    let fx = indexed(&[
+        (
+            "pages/Work.md",
+            "- TODO tagged #urgent\n\
+             - Project [[urgent]]\n  - TODO inherited from parent\n\
+             - TODO untagged\n",
+        ),
+        ("pages/urgent.md", "- TODO on the tag page itself\n"),
+        ("pages/Home.md", "- DONE linked [[urgent]]\n- TODO plain\n"),
+    ]);
+    let r = &fx.reader;
+    let urgent = r
+        .tasks(&TaskFilter {
+            ref_page_id: Some(fx.page_id("urgent")),
+            ..TaskFilter::default()
+        })
+        .expect("tasks");
+    let mut got = titles(&urgent.iter().map(|t| t.block.clone()).collect::<Vec<_>>());
+    got.sort();
+    assert_eq!(
+        got,
+        [
+            "inherited from parent",
+            "linked [[urgent]]",
+            "on the tag page itself",
+            "tagged #urgent"
+        ]
+    );
+    let open_urgent = r
+        .tasks(&TaskFilter {
+            markers: vec!["TODO".into()],
+            ref_page_id: Some(fx.page_id("urgent")),
+            ..TaskFilter::default()
+        })
+        .expect("tasks");
+    assert_eq!(open_urgent.len(), 3);
+}
+
+#[test]
 fn agenda_window_excludes_done_and_includes_repeating() {
     let fx = tasks_graph();
     let items = fx.reader.agenda(20_261_006, 3).expect("agenda");

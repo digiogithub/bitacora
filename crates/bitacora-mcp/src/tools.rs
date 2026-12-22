@@ -719,10 +719,22 @@ pub(crate) struct TasksArgs {
     pub status: Option<Vec<String>>,
     /// Only tasks on this page.
     pub page: Option<String>,
+    /// Only tasks tagged with or linking this page (`#tag`, `[[tag]]`), directly, through an
+    /// ancestor block or because they live on that page (Logseq path-refs).
+    pub tag: Option<String>,
     /// Only tasks scheduled on or before this day (`yyyy-mm-dd`).
     pub scheduled_before: Option<String>,
+    /// Only tasks scheduled on or after this day (`yyyy-mm-dd`).
+    pub scheduled_after: Option<String>,
     /// Only tasks due on or before this day (`yyyy-mm-dd`).
     pub deadline_before: Option<String>,
+    /// Only tasks due on or after this day (`yyyy-mm-dd`).
+    pub deadline_after: Option<String>,
+    /// Only tasks whose earliest `SCHEDULED`/`DEADLINE` date is on or before this day
+    /// (`yyyy-mm-dd`); undated tasks are dropped. With an open status set this lists overdue work.
+    pub due_before: Option<String>,
+    /// Only tasks whose earliest `SCHEDULED`/`DEADLINE` date is on or after this day.
+    pub due_after: Option<String>,
     /// Priority `A`, `B` or `C`.
     pub priority: Option<String>,
     /// Page size (default 50, max 500).
@@ -777,17 +789,40 @@ pub(crate) fn tasks(r: &dyn GraphReader, a: TasksArgs) -> ToolResult {
             .transpose()
     };
     let sched = iso("scheduled_before", &a.scheduled_before)?;
+    let sched_from = iso("scheduled_after", &a.scheduled_after)?;
     let dead = iso("deadline_before", &a.deadline_before)?;
+    let dead_from = iso("deadline_after", &a.deadline_after)?;
+    let due_to = iso("due_before", &a.due_before)?;
+    let due_from = iso("due_after", &a.due_after)?;
     let mut tasks = r.tasks(&TaskQuery {
         markers: expand_markers(a.status.as_deref().unwrap_or(&[])),
         priority,
         page: a.page,
+        tag: a.tag.filter(|t| !t.trim().is_empty()),
     })?;
     if let Some(s) = &sched {
         tasks.retain(|t| t.scheduled.as_ref().is_some_and(|d| d <= s));
     }
+    if let Some(s) = &sched_from {
+        tasks.retain(|t| t.scheduled.as_ref().is_some_and(|d| d >= s));
+    }
     if let Some(d) = &dead {
         tasks.retain(|t| t.deadline.as_ref().is_some_and(|x| x <= d));
+    }
+    if let Some(d) = &dead_from {
+        tasks.retain(|t| t.deadline.as_ref().is_some_and(|x| x >= d));
+    }
+    if due_to.is_some() || due_from.is_some() {
+        tasks.retain(|t| {
+            let due = match (&t.scheduled, &t.deadline) {
+                (Some(s), Some(d)) => Some(s.min(d)),
+                (s, d) => s.as_ref().or(d.as_ref()),
+            };
+            due.is_some_and(|d| {
+                due_to.as_ref().is_none_or(|to| d <= to)
+                    && due_from.as_ref().is_none_or(|from| d >= from)
+            })
+        });
     }
     let total = tasks.len();
     let page: Vec<BlockInfo> = tasks.into_iter().skip(offset).take(n).collect();

@@ -19,6 +19,9 @@ pub struct TaskFilter {
     pub priority: Option<String>,
     /// Only tasks of this page.
     pub page_id: Option<i64>,
+    /// Only tasks whose path-refs include this page: the block, one of its ancestors or its
+    /// own page references it (Logseq's `[[tag]]` / `#tag` filter in queries).
+    pub ref_page_id: Option<i64>,
 }
 
 /// A task block with its page title.
@@ -236,6 +239,10 @@ impl IndexReader {
             sql.push_str(" AND b.page_id = ?");
             args.push(Value::Integer(id));
         }
+        if let Some(id) = filter.ref_page_id {
+            sql.push_str(" AND ");
+            sql.push_str(&super::refs::in_path_refs(id));
+        }
         sql.push_str(" ORDER BY p.name, b.file_id, b.ord");
         self.task_items(&sql, args)
     }
@@ -262,6 +269,10 @@ impl IndexReader {
         if let Some(id) = filter.page_id {
             sql.push_str(" AND b.page_id = ?");
             args.push(Value::Integer(id));
+        }
+        if let Some(id) = filter.ref_page_id {
+            sql.push_str(" AND ");
+            sql.push_str(&super::refs::in_path_refs(id));
         }
         sql.push_str(" ORDER BY p.name, b.file_id, b.ord");
         let mut groups = TaskGroups::default();

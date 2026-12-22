@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use parking_lot::Mutex;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::tool::{Extension, schema_for_type};
-use rmcp::handler::server::wrapper::Parameters as P;
+use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{
     CallToolResult, ContentBlock, GetPromptRequestParams, GetPromptResponse, GetPromptResult,
     Implementation, ListPromptsResult, ListResourceTemplatesResult, ListResourcesResult,
@@ -292,6 +292,23 @@ impl BitacoraMcp {
 
 type Parts = Extension<axum::http::request::Parts>;
 
+/// The declared tools as plain descriptors (for [`crate::local::catalog`]).
+pub(crate) fn tool_catalog() -> Vec<crate::local::ToolDescriptor> {
+    BitacoraMcp::tool_router()
+        .list_all()
+        .into_iter()
+        .map(|t| {
+            let name = t.name.to_string();
+            crate::local::ToolDescriptor {
+                access: crate::local::access_of(&name),
+                name,
+                description: t.description.map(|d| d.to_string()).unwrap_or_default(),
+                input_schema: serde_json::Value::Object((*t.input_schema).clone()),
+            }
+        })
+        .collect()
+}
+
 #[tool_router]
 impl BitacoraMcp {
     /// Liveness check.
@@ -310,7 +327,7 @@ impl BitacoraMcp {
     )]
     async fn get_graph_info(
         &self,
-        P(a): P<GraphArg>,
+        Parameters(a): Parameters<GraphArg>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::get_graph_info(r, a)).await
@@ -333,7 +350,7 @@ impl BitacoraMcp {
     )]
     async fn search(
         &self,
-        P(a): P<SearchArgs>,
+        Parameters(a): Parameters<SearchArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::search(r, a)).await
@@ -347,7 +364,7 @@ impl BitacoraMcp {
     )]
     async fn get_page(
         &self,
-        P(a): P<GetPageArgs>,
+        Parameters(a): Parameters<GetPageArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::get_page(r, a)).await
@@ -361,7 +378,7 @@ impl BitacoraMcp {
     )]
     async fn list_pages(
         &self,
-        P(a): P<ListPagesArgs>,
+        Parameters(a): Parameters<ListPagesArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::list_pages(r, a)).await
@@ -375,7 +392,7 @@ impl BitacoraMcp {
     )]
     async fn get_page_blocks_tree(
         &self,
-        P(a): P<TreeArgs>,
+        Parameters(a): Parameters<TreeArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::get_page_blocks_tree(r, a))
@@ -389,7 +406,7 @@ impl BitacoraMcp {
     )]
     async fn get_block_tree(
         &self,
-        P(a): P<BlockTreeArgs>,
+        Parameters(a): Parameters<BlockTreeArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::block_tree(r, a)).await
@@ -403,7 +420,7 @@ impl BitacoraMcp {
     )]
     async fn semantic_search(
         &self,
-        P(a): P<SemanticSearchArgs>,
+        Parameters(a): Parameters<SemanticSearchArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         let provider = self.svc.semantic.read().clone();
@@ -421,7 +438,7 @@ impl BitacoraMcp {
     )]
     async fn related_blocks(
         &self,
-        P(a): P<RelatedBlocksArgs>,
+        Parameters(a): Parameters<RelatedBlocksArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         let provider = self.svc.semantic.read().clone();
@@ -438,7 +455,7 @@ impl BitacoraMcp {
     )]
     async fn get_block(
         &self,
-        P(a): P<GetBlockArgs>,
+        Parameters(a): Parameters<GetBlockArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::get_block(r, a)).await
@@ -451,7 +468,7 @@ impl BitacoraMcp {
     )]
     async fn list_journals(
         &self,
-        P(a): P<ListJournalsArgs>,
+        Parameters(a): Parameters<ListJournalsArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::list_journals(r, a)).await
@@ -465,7 +482,7 @@ impl BitacoraMcp {
     )]
     async fn get_today_journal(
         &self,
-        P(a): P<TodayArgs>,
+        Parameters(a): Parameters<TodayArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::get_today_journal(r, a))
@@ -480,20 +497,21 @@ impl BitacoraMcp {
     )]
     async fn backlinks(
         &self,
-        P(a): P<BacklinksArgs>,
+        Parameters(a): Parameters<BacklinksArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::backlinks(r, a)).await
     }
 
     #[tool(
-        description = "Task blocks filtered by status set, page, priority and scheduled/deadline bounds.",
+        description = "Task blocks filtered by status set, page, tag (path-refs), priority and \
+                       scheduled/deadline/due (earliest date) bounds.",
         annotations(read_only_hint = true, open_world_hint = false),
         output_schema = schema_for_type::<TasksOut>()
     )]
     async fn tasks(
         &self,
-        P(a): P<TasksArgs>,
+        Parameters(a): Parameters<TasksArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::tasks(r, a)).await
@@ -509,7 +527,7 @@ impl BitacoraMcp {
     )]
     async fn query(
         &self,
-        P(a): P<QueryArgs>,
+        Parameters(a): Parameters<QueryArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.run(&parts, move |r| tools::query_tool(r, a)).await
@@ -538,7 +556,7 @@ impl BitacoraMcp {
     )]
     async fn create_page(
         &self,
-        P(a): P<CreatePageArgs>,
+        Parameters(a): Parameters<CreatePageArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, false, "Page created or found.", move |b, env| {
@@ -556,7 +574,7 @@ impl BitacoraMcp {
     )]
     async fn append_block(
         &self,
-        P(a): P<AddBlockArgs>,
+        Parameters(a): Parameters<AddBlockArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, false, "Block(s) appended.", move |b, env| {
@@ -573,7 +591,7 @@ impl BitacoraMcp {
     )]
     async fn prepend_block(
         &self,
-        P(a): P<AddBlockArgs>,
+        Parameters(a): Parameters<AddBlockArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, false, "Block(s) prepended.", move |b, env| {
@@ -590,7 +608,7 @@ impl BitacoraMcp {
     )]
     async fn insert_block(
         &self,
-        P(a): P<InsertBlockArgs>,
+        Parameters(a): Parameters<InsertBlockArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, false, "Block(s) inserted.", move |b, env| {
@@ -607,7 +625,7 @@ impl BitacoraMcp {
     )]
     async fn update_block(
         &self,
-        P(a): P<UpdateBlockArgs>,
+        Parameters(a): Parameters<UpdateBlockArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, false, "Block updated.", move |b, env| {
@@ -628,7 +646,7 @@ impl BitacoraMcp {
     )]
     async fn set_block_property(
         &self,
-        P(a): P<SetPropertyArgs>,
+        Parameters(a): Parameters<SetPropertyArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, false, "Property set.", move |b, env| {
@@ -649,7 +667,7 @@ impl BitacoraMcp {
     )]
     async fn remove_block_property(
         &self,
-        P(a): P<RemovePropertyArgs>,
+        Parameters(a): Parameters<RemovePropertyArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, false, "Property removed.", move |b, env| {
@@ -665,7 +683,7 @@ impl BitacoraMcp {
     )]
     async fn move_block(
         &self,
-        P(a): P<MoveBlockArgs>,
+        Parameters(a): Parameters<MoveBlockArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, false, "Block moved.", move |b, env| {
@@ -686,7 +704,7 @@ impl BitacoraMcp {
     )]
     async fn set_task_status(
         &self,
-        P(a): P<TaskStatusArgs>,
+        Parameters(a): Parameters<TaskStatusArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, false, "Task status set.", move |b, env| {
@@ -705,7 +723,7 @@ impl BitacoraMcp {
     )]
     async fn git_sync_now(
         &self,
-        P(a): P<GitSyncArgs>,
+        Parameters(a): Parameters<GitSyncArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         if !self.svc.policy.allow_writes() {
@@ -745,7 +763,7 @@ impl BitacoraMcp {
     )]
     async fn remove_block(
         &self,
-        P(a): P<RemoveBlockArgs>,
+        Parameters(a): Parameters<RemoveBlockArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, true, "Block removed.", move |b, env| {
@@ -762,7 +780,7 @@ impl BitacoraMcp {
     )]
     async fn rename_page(
         &self,
-        P(a): P<RenamePageArgs>,
+        Parameters(a): Parameters<RenamePageArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, true, "Page renamed.", move |b, env| {
@@ -778,7 +796,7 @@ impl BitacoraMcp {
     )]
     async fn delete_page(
         &self,
-        P(a): P<DeletePageArgs>,
+        Parameters(a): Parameters<DeletePageArgs>,
         Extension(parts): Parts,
     ) -> Result<CallToolResult, ErrorData> {
         self.write(&parts, true, "Page deleted.", move |b, env| {

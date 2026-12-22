@@ -89,7 +89,7 @@ const CLOSURE_CTE: &str = "WITH RECURSIVE al(id, hops) AS ( \
     WHERE al.hops < 2)";
 
 /// SQL fragment: is page `{ID}` in the path-refs of block `b`.
-fn in_path_refs(id: i64) -> String {
+pub(super) fn in_path_refs(id: i64) -> String {
     format!(
         "(b.page_id = {id} OR EXISTS (SELECT 1 FROM blocks a \
          JOIN block_page_refs x ON x.block_id = a.id \

@@ -494,10 +494,25 @@ impl GraphReader for IndexGraphReader {
             },
             None => None,
         };
+        let ref_page_id = match &q.tag {
+            Some(name) => {
+                let name = name.trim().trim_start_matches('#');
+                let name = name
+                    .strip_prefix("[[")
+                    .and_then(|n| n.strip_suffix("]]"))
+                    .unwrap_or(name);
+                match self.page_row(name)? {
+                    Some(p) => Some(p.id),
+                    None => return Ok(Vec::new()),
+                }
+            }
+            None => None,
+        };
         let filter = TaskFilter {
             markers: q.markers.clone(),
             priority: q.priority.clone(),
             page_id,
+            ref_page_id,
         };
         let items = self.api.tasks(&filter).map_err(ie)?;
         let mut names = HashMap::new();

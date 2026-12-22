@@ -238,6 +238,8 @@ pub struct TaskQuery {
     pub priority: Option<String>,
     /// Page name.
     pub page: Option<String>,
+    /// Tag or page name the task, an ancestor block or its page references (path-refs).
+    pub tag: Option<String>,
 }
 
 /// A query for [`GraphReader::run_query`].

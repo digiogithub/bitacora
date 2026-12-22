@@ -18,6 +18,7 @@ mod exclusion;
 mod guard;
 mod handler;
 mod index_reader;
+pub mod local;
 mod policy;
 mod prompts;
 mod query;

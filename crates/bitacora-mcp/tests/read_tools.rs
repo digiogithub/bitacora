@@ -282,6 +282,20 @@ async fn tools_list_declares_schemas_and_read_only_hints() {
     for t in &tools {
         assert_eq!(t["annotations"]["readOnlyHint"], true, "{}", t["name"]);
         assert!(t["inputSchema"].is_object(), "{}", t["name"]);
+        // Argument schemas must reach agents (regression: an aliased `Parameters` wrapper made
+        // the `#[tool]` macro publish `{"properties": {}}` for every tool).
+        if !matches!(
+            t["name"].as_str(),
+            Some("ping" | "list_graphs" | "git_sync_status")
+        ) {
+            let props = t["inputSchema"]["properties"].as_object();
+            assert!(
+                props.is_some_and(|p| !p.is_empty()),
+                "{}: {}",
+                t["name"],
+                t["inputSchema"]
+            );
+        }
         if t["name"] != "ping" {
             assert!(t["outputSchema"].is_object(), "{}", t["name"]);
             assert!(!t["description"].as_str().unwrap_or("").is_empty());
@@ -603,6 +617,33 @@ async fn journals_today_backlinks_tasks_query_graph_and_sync() {
     .await;
     assert_eq!(r["structuredContent"]["tasks"].as_array().unwrap().len(), 1);
     let r = call(&env, "tasks", json!({"priority": "Z"})).await;
+    assert_eq!(r["structuredContent"]["code"], "INVALID_ARGUMENT");
+    let r = call(
+        &env,
+        "tasks",
+        json!({"tag": "#Project X", "status": ["TODO"]}),
+    )
+    .await;
+    let tagged = r["structuredContent"]["tasks"].as_array().unwrap();
+    assert_eq!(tagged.len(), 1, "{r}");
+    assert_eq!(tagged[0]["uuid"], PX_ID);
+    let r = call(&env, "tasks", json!({"tag": "[[no such tag]]"})).await;
+    assert!(
+        r["structuredContent"]["tasks"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let r = call(&env, "tasks", json!({"scheduled_after": "2020-01-01"})).await;
+    assert_eq!(r["structuredContent"]["tasks"].as_array().unwrap().len(), 1);
+    let r = call(&env, "tasks", json!({"scheduled_after": "2020-01-02"})).await;
+    assert!(
+        r["structuredContent"]["tasks"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let r = call(&env, "tasks", json!({"deadline_after": "bogus"})).await;
     assert_eq!(r["structuredContent"]["code"], "INVALID_ARGUMENT");
     let r = call(&env, "tasks", json!({"status": ["DONE"], "limit": 1})).await;
     assert_eq!(r["structuredContent"]["tasks"][0]["marker"], "DONE");
