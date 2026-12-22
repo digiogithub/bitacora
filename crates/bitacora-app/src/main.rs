@@ -6,7 +6,24 @@
 // output there. `bitacora-cli` stays a console program.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-use clap::Parser as _;
+use clap::Parser;
+
+/// `bitacora` opens the desktop app; `bitacora <command>` runs a headless command instead
+/// (query the graph, call MCP tools, serve, reindex, ...; ADR-037).
+#[derive(Debug, Parser)]
+#[command(
+    name = "bitacora",
+    version,
+    about = "Bitacora desktop outliner. Without a command it opens the window; with one it runs \
+             it headless (e.g. `bitacora tasks --overdue`, `bitacora search foo`, `bitacora tools`).",
+    args_conflicts_with_subcommands = true
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Option<bitacora_cli::Command>,
+    #[command(flatten)]
+    gui: bitacora_app::cli::Args,
+}
 
 fn main() -> anyhow::Result<std::process::ExitCode> {
     // Multi-call: git/ssh run this very executable as GIT_ASKPASS (BIT-US-0176). Answer the
@@ -17,8 +34,48 @@ fn main() -> anyhow::Result<std::process::ExitCode> {
     #[cfg(windows)]
     console::attach_parent();
     bitacora_app::update::init_velopack();
-    bitacora_app::app::run(bitacora_app::cli::Args::parse())?;
+    let cli = Cli::parse();
+    if let Some(command) = cli.command {
+        bitacora_cli::install_crash_hook("bitacora");
+        return Ok(bitacora_cli::run("bitacora", command));
+    }
+    bitacora_app::app::run(cli.gui)?;
     Ok(std::process::ExitCode::SUCCESS)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_command_opens_the_app_and_a_command_runs_headless() {
+        let cli = Cli::try_parse_from(["bitacora", "--graph", "/tmp/g"]).expect("gui");
+        assert!(cli.command.is_none());
+        assert_eq!(
+            cli.gui.graph.as_deref(),
+            Some(std::path::Path::new("/tmp/g"))
+        );
+        let cli = Cli::try_parse_from(["bitacora", "tasks", "--overdue", "--tag", "work"])
+            .expect("tasks");
+        assert_eq!(
+            cli.command.as_ref().map(bitacora_cli::Command::name),
+            Some("tasks")
+        );
+        let cli = Cli::try_parse_from(["bitacora", "search", "foo", "--json"]).expect("search");
+        assert_eq!(
+            cli.command.as_ref().map(bitacora_cli::Command::name),
+            Some("search")
+        );
+        for name in ["serve", "reindex", "doctor"] {
+            let cli = Cli::try_parse_from(["bitacora", name, "--graph", "/g"]).expect("shared");
+            assert_eq!(
+                cli.command.as_ref().map(bitacora_cli::Command::name),
+                Some(name)
+            );
+        }
+        assert!(Cli::try_parse_from(["bitacora", "self-update"]).is_err());
+        assert!(Cli::try_parse_from(["bitacora", "--smoke-test", "tasks"]).is_err());
+    }
 }
 
 /// Console output for a GUI-subsystem binary started from a terminal (Windows only).

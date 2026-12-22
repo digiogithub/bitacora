@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "2.4.1"
+version = "2.5.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/digiogithub/bitacora"
@@ -47,6 +47,7 @@ bitacora-sync = { path = "crates/bitacora-sync" }
 bitacora-mcp = { path = "crates/bitacora-mcp" }
 bitacora-pando = { path = "crates/bitacora-pando" }
 bitacora-runtime = { path = "crates/bitacora-runtime" }
+bitacora-cli = { path = "crates/bitacora-cli" }
 bitacora-graph = { path = "crates/bitacora-graph" }
 bitacora-testkit = { path = "crates/bitacora-testkit" }
 # Generic Pando SDK; depends on no bitacora crate (ADR-027)
@@ -110,7 +111,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
 anyhow = "1"
-clap = { version = "4", features = ["derive"] }
+clap = { version = "4", features = ["derive", "env"] }
 
 # Filesystem helpers
 fs-err = "3"

@@ -1,9 +1,9 @@
-//! `bitacora-cli`: headless binary (`serve`, `reindex`, `sync`, `doctor`).
-
-mod cmd;
+//! `bitacora-cli`: headless binary. Its commands live in the `bitacora_cli` library, shared
+//! with the desktop binary (`bitacora <command>`, ADR-037); `self-update` is only here.
 
 use std::process::ExitCode;
 
+use bitacora_cli::cmd;
 use bitacora_core as _;
 use clap::{Parser, Subcommand};
 
@@ -12,116 +12,38 @@ use clap::{Parser, Subcommand};
 #[command(name = "bitacora-cli", version, about)]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: CliCommand,
 }
 
 #[derive(Debug, Subcommand)]
-enum Command {
-    /// Serve the MCP endpoint over HTTP.
-    Serve(cmd::serve::ServeArgs),
-    /// Rebuild the SQLite index from the graph.
-    Reindex(cmd::reindex::ReindexArgs),
-    /// Run one git sync cycle.
-    Sync(cmd::sync::SyncArgs),
-    /// Diagnose the environment and the graph.
-    Doctor(cmd::doctor::DoctorArgs),
-    /// Semantic search through Pando: status, resync, purge, search.
-    Semantic(cmd::semantic::SemanticArgs),
+enum CliCommand {
+    #[command(flatten)]
+    Shared(bitacora_cli::Command),
     /// Replace this binary with the newest GitHub release (checksum-verified).
     SelfUpdate(cmd::self_update::SelfUpdateArgs),
 }
 
-impl Command {
+impl CliCommand {
     #[cfg(test)]
     fn name(&self) -> &'static str {
         match self {
-            Command::Serve(_) => "serve",
-            Command::Reindex(_) => "reindex",
-            Command::Sync(_) => "sync",
-            Command::Doctor(_) => "doctor",
-            Command::Semantic(_) => "semantic",
-            Command::SelfUpdate(_) => "self-update",
+            CliCommand::Shared(c) => c.name(),
+            CliCommand::SelfUpdate(_) => "self-update",
         }
     }
 }
 
-/// Installs the crash-report panic hook (BIT-US-0111); the report path is printed on panic.
-fn install_crash_hook() {
-    use bitacora_runtime::crash::{CrashConfig, GraphRoots, install_panic_hook};
-    let Some(data_dir) = bitacora_runtime::instance::default_dir() else {
-        return;
-    };
-    install_panic_hook(CrashConfig {
-        dir: data_dir.join("crashes"),
-        log_dir: None,
-        binary: "bitacora-cli".to_owned(),
-        graphs: GraphRoots::default(),
-    });
-}
-
 fn main() -> ExitCode {
-    install_crash_hook();
-    let cli = Cli::parse();
-    match cli.command {
-        Command::Serve(args) => match cmd::serve::run(args) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(e) => {
-                eprintln!("bitacora-cli serve: {e:#}");
-                ExitCode::FAILURE
-            }
-        },
-        Command::Sync(args) => match cmd::sync::run(&args) {
-            Ok(o) => {
-                cmd::sync::print(&o);
-                if o.ok() {
-                    ExitCode::SUCCESS
-                } else {
-                    ExitCode::FAILURE
-                }
-            }
-            Err(e) => {
-                eprintln!("bitacora-cli sync: {e:#}");
-                ExitCode::FAILURE
-            }
-        },
-        Command::Reindex(args) => {
-            match cmd::reindex::run(&args).and_then(|s| cmd::reindex::print(&s, args.graph.json)) {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(e) => {
-                    eprintln!("bitacora-cli reindex: {e:#}");
-                    ExitCode::FAILURE
-                }
-            }
-        }
-        Command::Semantic(args) => match cmd::semantic::run(&args) {
-            Ok(0) => ExitCode::SUCCESS,
-            Ok(code) => ExitCode::from(code),
-            Err(e) => {
-                eprintln!("bitacora-cli semantic: {e:#}");
-                ExitCode::FAILURE
-            }
-        },
-        Command::SelfUpdate(args) => match cmd::self_update::run(&args) {
+    bitacora_cli::install_crash_hook("bitacora-cli");
+    match Cli::parse().command {
+        CliCommand::Shared(c) => bitacora_cli::run("bitacora-cli", c),
+        CliCommand::SelfUpdate(args) => match cmd::self_update::run(&args) {
             Ok(o) => {
                 cmd::self_update::print(&o);
                 ExitCode::SUCCESS
             }
             Err(e) => {
                 eprintln!("bitacora-cli self-update: {e:#}");
-                ExitCode::FAILURE
-            }
-        },
-        Command::Doctor(args) => match cmd::doctor::run(&args) {
-            Ok(report) => match cmd::doctor::print(&report, args.graph.json) {
-                Ok(()) if report.index.healthy() => ExitCode::SUCCESS,
-                Ok(()) => ExitCode::from(cmd::doctor::EXIT_UNHEALTHY),
-                Err(e) => {
-                    eprintln!("bitacora-cli doctor: {e:#}");
-                    ExitCode::FAILURE
-                }
-            },
-            Err(e) => {
-                eprintln!("bitacora-cli doctor: {e:#}");
                 ExitCode::FAILURE
             }
         },
@@ -179,7 +101,7 @@ mod tests {
             let mut a = vec!["bitacora-cli", "serve", "--graph", "/tmp/g"];
             a.extend_from_slice(extra);
             match Cli::try_parse_from(a).expect("parse serve").command {
-                Command::Serve(s) => s,
+                CliCommand::Shared(bitacora_cli::Command::Serve(s)) => s,
                 other => panic!("not serve: {}", other.name()),
             }
         };

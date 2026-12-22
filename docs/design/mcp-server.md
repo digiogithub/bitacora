@@ -119,7 +119,7 @@ Naming: snake_case MCP names; each lists the Logseq plugin API it mirrors. All t
 | `list_journals` | `from?`, `to?`, `limit=7` | journal pages with day + block count | — |
 | `get_today_journal` | `create_if_missing=false` | page tree for today (date format from config) | — (`App.onTodayJournalCreated`) |
 | `backlinks` | `name` \| `uuid`, `include_unlinked=false` | grouped by page: referencing blocks with breadcrumb | `Editor.getPageLinkedReferences` |
-| `tasks` | `status? [TODO,DOING,NOW,LATER,WAITING,DONE,CANCELED]`, `page?`, `scheduled_before?`, `deadline_before?`, `priority?`, `limit` | task blocks | — (common `q` use) |
+| `tasks` | `status? [TODO,DOING,NOW,LATER,WAITING,DONE,CANCELED]`, `page?`, `tag?` (path-refs: the block, an ancestor or its page references it), `scheduled_before?`/`scheduled_after?`, `deadline_before?`/`deadline_after?`, `due_before?`/`due_after?` (earliest of scheduled/deadline), `priority?`, `limit` | task blocks | — (common `q` use) |
 | `query` | `dsl` (Logseq simple query, e.g. `(and (task TODO) [[Project X]] (between -7d today))`) | matching blocks/pages | `DB.q` |
 | `get_graph_info` | — | name, path, page/block counts, config summary (date format, journals dir) | `App.getCurrentGraph`, `getCurrentGraphConfigs` |
 | `list_graphs` | — | known graphs | — |
@@ -276,6 +276,12 @@ Everything else (`UI.*`, `Git.*`, `App.relaunch|quit`, plugin methods, `DB.datas
 - **Read exclusions apply to semantic results.** The provider only returns candidate uuids; each one is resolved through the calling token's reader (`Services::reader_for(token)`, i.e. the `FilteredReader` when the token has `ReadExclusions`, such as the dedicated `pando` token of ADR-031). A block that reader cannot see is dropped, and snippet and page title come from that local block. For `related_blocks` the source block must itself be visible to the token (otherwise `NOT_FOUND`), and it is skipped in the answer. The semantic index already omits the consent exclusions; this layer additionally enforces per-token restrictions.
 - Errors: no provider, or the graph has no semantic search (Pando off, no consent, `semantic_search` feature off) gives `SEMANTIC_DISABLED`; Pando offline, timed out or failing gives `SEMANTIC_UNAVAILABLE` (redacted message). Neither falls back silently to lexical results: use `search` for those. The call blocks up to the hybrid timeout (2.5 s plus margin) on the blocking pool, never on an async worker.
 - Headless: `bitacora-cli serve` builds `PandoOptions` from the machine-local `<config_dir>/pando.json` (`--pando-settings` overrides it) when the integration is active, so the semantic sync runs without the desktop app; a bad settings file only logs a warning. `bitacora-cli semantic status|resync|purge|search --graph <path>` and a Pando section in `doctor` (settings only, no network, no ledger access) use the same file. Tests: `crates/bitacora-mcp/tests/semantic_tools.rs`.
+
+## Implementation notes (CLI query mode, ADR-037)
+
+- `bitacora_mcp::local`: `catalog()` (name, description, input schema, access read/write/delete, taken from the tool router), `access_of`, and `LocalTools::call(name, json)` which runs every read tool in-process over a `GraphReader` with the same functions the handlers use (semantic tools need the live Pando service and are refused with `NOT_SUPPORTED`).
+- Tool argument schemas: handlers must name the wrapper `Parameters<T>` literally. An alias (`Parameters as P`) made the `#[tool]` macro publish `{"properties": {}}` for every tool (fixed 2026-12-22; `tools_list_declares_schemas_and_read_only_hints` guards it).
+- The CLI client (`bitacora-cli` `cmd::query::client`) speaks Streamable HTTP with `initialize` + `tools/call`, JSON or SSE replies.
 
 ## Open questions
 

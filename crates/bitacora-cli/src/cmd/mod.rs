@@ -1,6 +1,7 @@
-//! Index maintenance commands: `reindex` and `doctor`.
+//! Command implementations shared by `bitacora-cli` and `bitacora <command>`.
 
 pub mod doctor;
+pub mod query;
 pub mod reindex;
 pub mod self_update;
 pub mod semantic;
@@ -31,6 +32,7 @@ pub struct GraphArgs {
 }
 
 /// Resolved graph root and index location.
+#[derive(Debug)]
 pub struct Resolved {
     /// Canonical graph root.
     pub graph: PathBuf,

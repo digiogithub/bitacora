@@ -22,6 +22,7 @@ pub struct DoctorArgs {
 }
 
 /// Index report plus the Pando / semantic search status of the graph.
+#[derive(Debug)]
 pub struct Full {
     /// Index integrity.
     pub index: DoctorReport,
