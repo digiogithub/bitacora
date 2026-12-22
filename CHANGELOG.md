@@ -2,6 +2,11 @@
 
 All notable changes to Bitacora. Format follows Keep a Changelog; versions follow SemVer.
 
+## [2.5.1] - 2026-12-22
+
+### Security
+- Updated dependencies with published advisories: JSON parsing (serde_json 1.0.157), URL parsing (url 2.5.9) and libgit2 (git2 0.22 with libgit2 2.0); replaced yanked serde and pin-project-lite releases.
+
 ## [2.5.0] - 2026-12-22
 
 ### Added
