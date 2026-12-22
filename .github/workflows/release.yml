@@ -117,6 +117,17 @@ jobs:
             echo "::error::bitacora-cli links GUI/GPU libraries"; exit 1
           fi
 
+      - name: Pre-seed AppRun with mode 0755 (appimagetool rejects cargo-packager's 0764)
+        if: matrix.bundles
+        run: |
+          # cargo-packager 0.11.8 downloads AppRun into its tool cache only when missing and sets
+          # mode 0764; appimagetool builds since 2026-11 refuse an AppRun others cannot execute.
+          dir="$HOME/.cache/.cargo-packager/AppImage"
+          mkdir -p "$dir"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$dir/AppRun-x86_64" \
+            https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+          chmod 0755 "$dir/AppRun-x86_64"
+
       - name: Build and bundle the desktop app (.deb, .AppImage)
         if: matrix.bundles
         run: |
