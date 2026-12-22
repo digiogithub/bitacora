@@ -68,6 +68,13 @@ ignore = [
     { id = "RUSTSEC-2026-0368", reason = "zip 8.x via velopack 1.2.161 only; trusted update packages" },
     { id = "RUSTSEC-2026-0369", reason = "zip 8.x via velopack 1.2.161 only; trusted update packages" },
     { id = "RUSTSEC-2026-0429", reason = "zip 8.x via velopack 1.2.161 only; trusted update packages" },
+    { id = "RUSTSEC-2026-0545", reason = "zip 8.x via velopack 1.2.161 only; AES entries unused, trusted update packages" },
+    { id = "RUSTSEC-2026-0546", reason = "zip 8.x via velopack 1.2.161 only; trusted update packages" },
+    { id = "RUSTSEC-2026-0547", reason = "zip 8.x via velopack 1.2.161 only; trusted update packages" },
+    { id = "RUSTSEC-2026-0548", reason = "zip 8.x via velopack 1.2.161 only; trusted update packages" },
+    # chrono: unmaintained notice, no successor release; transitive via gpui-kit/gpui-pre, rmcp and
+    # schemars. bitacora-app also names it directly (date formatting): move that to jiff.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; transitive via gpui-kit, rmcp, schemars" },
 ]
 
 [sources]
