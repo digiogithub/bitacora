@@ -31,6 +31,11 @@ const ALLOWED: &[(&str, &str)] = &[
     ("bitacora-cli", "cmd/reindex.rs"),
     // Test-only: copies a fixture graph into a temp dir.
     ("bitacora-cli", "cmd/serve_tests.rs"),
+    // Query mode: `bitacora_index::OpenOptions` opens the SQLite cache; graph edits go through a
+    // runtime session's MCP endpoint (ADR-037), never direct file writes.
+    ("bitacora-cli", "cmd/query/target.rs"),
+    // Test-only: writes a temp graph fixture.
+    ("bitacora-cli", "cmd/query/tests.rs"),
     // Agent audit log (`audit.jsonl`) in the app data dir, never inside the graph.
     ("bitacora-mcp", "audit.rs"),
     // CLI self-update replaces its own executable, never graph files.
