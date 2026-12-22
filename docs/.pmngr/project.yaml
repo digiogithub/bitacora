@@ -44,7 +44,7 @@ id_allocation:
     epic: 27
     spec: 12
     story: 189
-    task: 518
+    task: 519
 priorities:
   - critical
   - high
