@@ -2,6 +2,17 @@
 
 All notable changes to Bitacora. Format follows Keep a Changelog; versions follow SemVer.
 
+## [2.5.0] - 2026-12-22
+
+### Added
+- Command-line query mode: `bitacora` with no arguments still opens the app; `bitacora <command>` answers from the graph in the terminal, for people and AI agents. Commands: `info`, `search`, `page`, `block`, `pages`, `journals`, `today`, `backlinks`, `tasks`, `query`, `tools` (list every MCP tool) and `call` (run any MCP tool with JSON arguments). Output is Markdown, or JSON with `--json`. The same commands are in `bitacora-cli`.
+- `bitacora tasks` filters by status (`--open`, `--done`, `--status`), tag (`--tag`, also inherited from parent blocks), page, priority and dates (`--scheduled-from/--scheduled-to`, `--deadline-from/--deadline-to`, `--due-from/--due-to`, `--overdue`, `--upcoming N`); days accept `yyyy-mm-dd`, `today`, `tomorrow`, `+3d` or `-1w`.
+- With `BITACORA_MCP_TOKEN` set, commands go through the running app's MCP server, so edits use its undo history and permissions. Without the app running, edits run in a short local session only with `--allow-writes`.
+- MCP `tasks` tool: `tag`, `scheduled_after`, `deadline_after`, `due_before` and `due_after` arguments.
+
+### Fixed
+- MCP tools now publish their argument schemas; agents saw every tool as taking no arguments.
+
 ## [2.4.1] - 2026-11-12
 
 ### Security
